@@ -112,7 +112,8 @@ Last verified: 2026-12-16 against `feat/mvp` at `e272e37`. See the root README f
 - `check` and `check:prod` use bare `tsc`. Run `pnpm build` to run the TypeScript project-reference build. See the root README for known build and lint failures.
 - The public video watch route is `/video?v=<streamVideoId>`. The legacy standalone `/users` frontend route has been removed.
 - Both remote environments use the same Stream account. Draft cleanup attempts to delete the shared Stream object before removing the environment-local D1 record.
-- Asset routing strategy uses `assets.run_worker_first = ["/api/*"]`, so SPA routes (`/auth`, `/admin/profile`, etc.) are handled by the asset layer, while API paths are handled by Worker.
+- Asset routing uses `assets.run_worker_first = ["/api/*", "/jiamu-camp/live/*"]`. SPA routes use the asset layer. API and the live preview use the Worker.
+- Dev provides administrator-only previews at `/jiamu-camp/live/session-01` and `/jiamu-camp/live/session-02`. The HTML and hashed media are in the existing dev private R2 bucket under `jiamu-camp/live/`. The preview route is disabled in prod.
 - Email/password auth path uses a custom `PBKDF2(SHA-256)` hasher (`src/worker/shared/auth/password-hasher.ts`) to stay within Worker CPU limits; re-benchmark sign-up/sign-in if hash parameters change.
 - Admin access is enforced by hard-coded whitelist + verified-email check (`src/worker/shared/auth/admin-access.ts` + `requireAdminSession`).
 - Public home content is served by `GET /api/content/home?locale=...` backed by D1 published revisions with KV cache key `cms:home:published:v1:{locale}`.

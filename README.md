@@ -160,3 +160,5 @@ GitHub 无已注册的 Actions 工作流，保留的分支和历史也未发现 
 - **回滚**先确认上一稳定版本与当前数据库结构兼容，再重新部署稳定提交并复验。数据库问题优先用补充迁移前滚，依次过 local、dev、prod。
 
 完整发布与排障步骤见 [开发部署运行手册](docs/runbooks/development-deployment-cicd-runbook.md)。改动架构、绑定、API、迁移或发布流程时，同步 [技术架构](docs/core/technical-architecture.md) 与 [项目 playbook](.codex/skills/illumi-family-project-playbook/SKILL.md)。
+
+嘉木直播课件的 dev 预览、素材拆分和后续后台设计见 [嘉木直播发布方案](docs/runbooks/jiamu-live-publishing.md)。

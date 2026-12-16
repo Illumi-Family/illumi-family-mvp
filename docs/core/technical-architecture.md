@@ -2,7 +2,7 @@
 
 ## 0. 文档信息
 - 项目：`illumi-family-mvp`
-- 文档版本：`v1.8.0`
+- 文档版本：`v1.9.0`
 - 最近更新：`2026-12-16`
 - 接手入口：[项目 README](../../README.md)。发布细则见 [开发部署运行手册](../runbooks/development-deployment-cicd-runbook.md)
 - 当前阶段：双语官网、独立视频播放页、账号与管理后台、首页视频 CMS、Cloudflare Stream 视频运营与本地模板脚手架。
@@ -122,6 +122,12 @@ flowchart LR
 - `src/worker/shared/db/schema/video.ts`：视频能力层表结构定义（`video_assets`，含同步状态字段）。
 - `src/worker/shared/auth/admin-access.ts`：硬编码白名单与邮箱归一化逻辑。
 
+
+### 4.3 嘉木直播预览
+- `/jiamu-camp/live/session-01` 与 `/jiamu-camp/live/session-02` 从 dev 私有 R2 的 `jiamu-camp/live/` 前缀读取 HTML、图片、视频和演示脚本。
+- 页面与素材统一使用 `requireAdminSession`，MP4 支持字节范围请求。访问限制见 [嘉木直播 HTML 发布方案](../runbooks/jiamu-live-publishing.md)。
+- 当前仅在 dev 启用。HTML 与媒体单独上传，路由或模板代码变更才需要 Worker 发版。
+
 ## 5. 配置基线（Cloudflare 侧）
 `wrangler.json` 当前关键配置：
 - `main: "./src/worker/index.ts"`：Worker 入口；
@@ -131,7 +137,7 @@ flowchart LR
 - `observability.enabled: true`：启用可观测性；
 - `assets.directory: "./dist/client"`：将前端构建产物作为静态资产；
 - `assets.not_found_handling: "single-page-application"`：SPA 回退路由策略。
-- `assets.run_worker_first: ["/api/*"]`：仅 API 请求先进入 Worker，前端路由由资产层处理。
+- `assets.run_worker_first: ["/api/*", "/jiamu-camp/live/*"]`：API 和嘉木直播预览先进入 Worker，其余前端路由由资产层处理。
 - Stream 运行配置（通过 vars/secrets 注入）：
   - `STREAM_ACCOUNT_ID`
   - `STREAM_API_TOKEN`（secret）
@@ -369,3 +375,4 @@ flowchart LR
 | 2026-05-03 | v1.7.0 | 账号与后台入口收敛：`/auth` 仅保留登录（邮箱/Google），前端下线 `/users` 独立路由，新增 `/admin/profile` 并将 `/admin` 默认跳转切换为 `/admin/profile`，后台导航扩展为“我的账号 + CMS 配置 + 视频管理” |
 | 2026-05-04 | v1.7.1 | 部署运行文档补充“手动部署 SOP”，新增“仅部署已提交代码（worktree 隔离发布）”标准流程并统一 dev/prod 命令清单入口 |
 | 2026-12-16 | v1.8.0 | 依据 `feat/mvp` 核对播放页、CMS、资产路由与构建门禁，补充接手 README 和线上核验结果入口 |
+| 2026-12-16 | v1.9.0 | 新增嘉木两场直播的 dev 管理员预览与私有 R2 发布流程 |
