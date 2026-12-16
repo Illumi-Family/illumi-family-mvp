@@ -1,7 +1,8 @@
 import { execFile } from "node:child_process";
-import { readdir, stat } from "node:fs/promises";
+import { appendFile, readFile, readdir, stat } from "node:fs/promises";
 import { extname, join } from "node:path";
 import { promisify } from "node:util";
+import { setTimeout as delay } from "node:timers/promises";
 
 const run = promisify(execFile);
 const [preparedDir] = process.argv.slice(2);
@@ -16,16 +17,35 @@ const contentTypes = {
 	".html": "text/html; charset=utf-8",
 };
 
+const journal = join(preparedDir, ".dev-uploaded-assets");
+const uploaded = new Set(
+	(await readFile(journal, "utf8").catch((error) => {
+		if (error.code === "ENOENT") return "";
+		throw error;
+	})).split("\n"),
+);
+
 const upload = async (key, file) => {
-	const contentType = contentTypes[extname(file)];
-	await run(
-		"pnpm",
-		[
-			"exec", "wrangler", "r2", "object", "put", `${objectPrefix}/${key}`,
-			"--env", "dev", "--remote", "--file", file, "--content-type", contentType,
-		],
-		{ timeout: extname(file) === ".mp4" ? 180_000 : 60_000 },
-	);
+	const extension = extname(file);
+	const args = [
+		"exec", "wrangler", "r2", "object", "put", `${objectPrefix}/${key}`,
+		"--env", "dev", "--remote", "--file", file, "--content-type", contentTypes[extension],
+	];
+	for (let attempt = 1; attempt <= 4; attempt++) {
+		try {
+			await run("pnpm", args, { timeout: extension === ".mp4" ? 180_000 : 60_000 });
+			return;
+		} catch (error) {
+			if (attempt === 4) throw error;
+			console.warn(`Retrying ${key} after upload attempt ${attempt}`);
+			await delay(1000 * attempt);
+		}
+	}
+};
+
+const uploadAsset = async ({ key, file }) => {
+	await upload(key, file);
+	await appendFile(journal, `${key}\n`);
 };
 
 const sessions = ["session-01", "session-02"];
@@ -43,16 +63,17 @@ for (const session of sessions) {
 	}
 }
 
-const imagesAndScripts = jobs.filter(({ file }) => extname(file) !== ".mp4");
-const videos = jobs.filter(({ file }) => extname(file) === ".mp4");
+const pending = jobs.filter(({ key }) => !uploaded.has(key));
+const imagesAndScripts = pending.filter(({ file }) => extname(file) !== ".mp4");
+const videos = pending.filter(({ file }) => extname(file) === ".mp4");
+console.log(`Uploading ${pending.length} pending assets of ${jobs.length}`);
 const queue = imagesAndScripts.entries();
 const errors = [];
 await Promise.all(
-	Array.from({ length: 8 }, async () => {
+	Array.from({ length: 6 }, async () => {
 		for (const [index, { key, file }] of queue) {
-			if (errors.length > 0) break;
 			try {
-				await upload(key, file);
+				await uploadAsset({ key, file });
 				if ((index + 1) % 20 === 0) console.log(`Uploaded asset ${index + 1}/${imagesAndScripts.length}`);
 			} catch (error) {
 				errors.push(error);
@@ -62,7 +83,7 @@ await Promise.all(
 );
 if (errors.length > 0) throw new AggregateError(errors, "Dev R2 asset uploads failed");
 for (const { key, file } of videos) {
-	await upload(key, file);
+	await uploadAsset({ key, file });
 	console.log(`Uploaded MP4 asset ${key}`);
 }
 

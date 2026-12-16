@@ -32,7 +32,7 @@ node tools/jiamu-live/prepare.mjs session-02 "$session_two_source" "$prepared"
 node tools/jiamu-live/upload-dev.mjs "$prepared"
 ```
 
-上传脚本仅写 dev。先上传哈希素材，全部成功后再更新两场 HTML。改稿保留上一版已审核包，以便重新上传旧 HTML 回滚。撤下 dev 路由可回滚到之前的稳定 Worker 版本，也可部署关闭对应路由的提交。
+上传脚本仅写 dev。先上传哈希素材，全部成功后再更新两场 HTML。上传失败可从同一输出目录重跑，脚本会读取本地上传记录并重试网络错误。若远端素材已移除，使用新输出目录重新生成完整发布包。改稿保留上一版已审核包，以便重新上传旧 HTML 回滚。撤下 dev 路由可回滚到之前的稳定 Worker 版本，也可部署关闭对应路由的提交。
 
 按 [标准 dev 发版流程](development-deployment-cicd-runbook.md#71-dev-发布标准) 部署 Worker 后，在同一 dev 域名登录管理员账号，再打开两场页面。验收覆盖手机浏览、桌面投屏、目录和键盘切页、图片大图、第一场 MP4 播放及拖动。退出登录后直开 HTML 或图片、视频链接应返回 401。确认阅读体验和发布范围后，再单独准备生产 R2 的素材及 Worker 配置。
 
