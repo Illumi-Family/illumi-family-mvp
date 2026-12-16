@@ -1,6 +1,6 @@
 # Illumi Family MVP Current State
 
-Last verified: 2026-05-02
+Last verified: 2026-12-16 against `feat/mvp` at `e272e37`. See the root README for current deployment IDs and validation results.
 
 ## 1) Canonical Fact Sources
 - `wrangler.json`
@@ -108,13 +108,16 @@ Last verified: 2026-05-02
 
 ## 8) Known Execution Notes
 - In sandbox, Wrangler may print `EPERM` log-path warnings for `~/Library/Preferences/.wrangler`; command exit code is the true success signal.
-- For dry-run checks in multi-env config, always pass explicit `--env`.
+- For dry-run checks in multi-env config, pass `--env dev` or `--env=""` for the top-level production configuration.
+- `check` and `check:prod` use bare `tsc`. Run `pnpm build` to run the TypeScript project-reference build. See the root README for known build and lint failures.
+- The public video watch route is `/video?v=<streamVideoId>`. The legacy standalone `/users` frontend route has been removed.
+- Both remote environments use the same Stream account. Draft cleanup attempts to delete the shared Stream object before removing the environment-local D1 record.
 - Asset routing strategy uses `assets.run_worker_first = ["/api/*"]`, so SPA routes (`/auth`, `/admin/profile`, etc.) are handled by the asset layer, while API paths are handled by Worker.
 - Email/password auth path uses a custom `PBKDF2(SHA-256)` hasher (`src/worker/shared/auth/password-hasher.ts`) to stay within Worker CPU limits; re-benchmark sign-up/sign-in if hash parameters change.
 - Admin access is enforced by hard-coded whitelist + verified-email check (`src/worker/shared/auth/admin-access.ts` + `requireAdminSession`).
 - Public home content is served by `GET /api/content/home?locale=...` backed by D1 published revisions with KV cache key `cms:home:published:v1:{locale}`.
 - Home content fallback rule: missing/invalid target-locale section falls back to `zh-CN` and returns `fallbackFrom`.
-- Public home payload includes editable hero/video blocks: `heroSlogan` + `featuredVideos` (main + dynamic character list).
+- Public home payload includes `heroSlogan` and `featuredVideos` (main, characters, and family stories). The current admin UI exposes the three video sections.
 - Admin home shared-section keys:
   - `home.main_video`
   - `home.character_videos`

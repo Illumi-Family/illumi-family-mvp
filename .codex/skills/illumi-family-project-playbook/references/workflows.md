@@ -9,7 +9,7 @@ pnpm install
 ```bash
 pnpm dev
 ```
-Default uses `dev` bindings. Use `pnpm run dev:prod` only when explicitly validating prod binding behavior locally.
+The default runs locally using the `dev` configuration. Apply `pnpm run db:migrate:local` on a fresh checkout. D1, KV, and R2 persist locally. Use `pnpm run dev:prod` only when explicitly validating prod binding behavior locally.
 
 ## 2) Quality Gates
 Minimum before commit:
@@ -96,9 +96,7 @@ pnpm run db:migrate:dev
 pnpm exec wrangler d1 migrations list DB --env dev --remote | grep -q 'No migrations to apply'
 pnpm run deploy
 ```
-Current routing baseline: `assets.run_worker_first = ["/api/*", "/", "/video/*"]`:
-- Worker-first: `/api/*`, `/`, `/video/*`
-- Assets fallback: other SPA routes
+Current routing baseline: `assets.run_worker_first = ["/api/*"]`. Page routes, including `/` and `/video`, are served by the static assets layer with SPA fallback.
 
 ### Deploy prod
 ```bash
@@ -202,8 +200,8 @@ curl -s https://illumi-family-mvp.lguangcong0712.workers.dev/api/health
   - `GET /api/admin/videos` (unauthenticated should return `401`)
   - `POST /api/admin/videos/import` (unauthenticated should return `401`)
   - `POST /api/admin/videos/sync-catalog` (unauthenticated should return `401`)
-  - `HEAD /admin` on admin domains returns redirect to `/admin/profile`
-  - `HEAD /admin/cms` on admin domains returns `200` HTML
+  - `GET /video` returns SPA HTML. Verify playback in a browser.
+  - In a browser, visit `/admin` on the target admin domain. An authenticated administrator is redirected to `/admin/profile` by the frontend route guard. A signed-out visitor is taken to `/auth`.
 
 ## 6.1) Auth Secrets Setup (Before Auth Deploy)
 Set secrets per environment with Wrangler (do not commit secrets):

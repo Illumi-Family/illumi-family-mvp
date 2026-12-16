@@ -2,10 +2,10 @@
 
 ## 0. 文档信息
 - 项目：`illumi-family-mvp`
-- 文档版本：`v1.6.0`
-- 最近更新：`2026-04-18`
-- 运行规范入口：`docs/runbooks/development-deployment-cicd-runbook.md`
-- 当前阶段：模板初始化后已完成 UI 基础设施 + 前端路由/数据缓存（TanStack Router + Query）+ 后端基础能力（dev/prod + D1/KV/R2 + Drizzle + Hono API 分层）+ Better Auth + Resend 鉴权主链路（邮箱密码 + Google）+ Admin CMS 基础能力（白名单鉴权 + admin 子域 + D1 内容版本化 + R2 资产 + 内容发布 API）+ i18n Phase 1/2（前端双语、CMS locale、内容 fallback、locale 缓存分片）+ Cloudflare Stream 视频能力层（后台直传签发 + 导入复用 + 手动全量同步目录、webhook 状态回写、发布门禁、公网播放）+ 首页关键区块后台可编辑化（Slogan + 核心视频 + 动态角色视频、shared 双 locale 镜像发布）+ 本地模板脚手架（template:new/sync/doctor）
+- 文档版本：`v1.8.0`
+- 最近更新：`2026-12-16`
+- 接手入口：[项目 README](../../README.md)。发布细则见 [开发部署运行手册](../runbooks/development-deployment-cicd-runbook.md)
+- 当前阶段：双语官网、独立视频播放页、账号与管理后台、首页视频 CMS、Cloudflare Stream 视频运营与本地模板脚手架。
 
 ## 1. 架构目标与边界
 本项目采用 **React + Vite + Hono + Cloudflare Workers** 的一体化架构，目标是在 Cloudflare 边缘网络上实现：
@@ -53,7 +53,7 @@ flowchart LR
 ### 3.1 运行时职责划分
 - React 应用负责页面渲染与交互；
 - Worker 作为统一入口：
-  - 提供 API 路由（`/api/health`、`/api/users`、`/api/auth/*`、`/api/admin/content/home*`、`/api/admin/videos/*`、`/api/content/home`、`/api/content/videos`、`/api/webhooks/stream`、`/api/`）；
+  - 提供 API 路由（`/api/health`、`/api/users/me`、`/api/auth/*`、`/api/admin/content/home*`、`/api/admin/videos/*`、`/api/content/home`、`/api/content/videos`、`/api/webhooks/stream`、`/api/`）；
   - 通过 Router/Controller/Service/Repository 分层处理请求；
   - 接入 D1（关系型）、KV（缓存/轻配置）、R2（对象存储）；
   - 通过 Stream 集成层对接 Cloudflare Stream（直传 URL 签发 + 状态同步）；
@@ -81,7 +81,7 @@ flowchart LR
 │   ├── react-app/          # 前端 SPA
 │   │   ├── main.tsx        # React 启动入口
 │   │   ├── router.tsx      # TanStack Router 路由树与 QueryClient
-│   │   ├── routes/         # 页面路由组件（home/auth/admin-profile/admin/admin-videos）
+│   │   ├── routes/         # 首页、视频、法律、登录与后台页面
 │   │   ├── components/ui/  # shadcn 组件目录
 │   │   ├── components/video/ # 视频播放弹窗组件
 │   │   ├── lib/            # 前端工具方法与 API/Query/Auth client 配置
@@ -104,9 +104,9 @@ flowchart LR
 
 ### 4.1 前端 UI 基础设施说明
 - Tailwind v4 采用 CSS-first 模式，入口样式文件为 `src/react-app/index.css`。
-- TanStack Router 负责前端页面路由管理，当前已落地 `home/auth/admin/profile/admin/cms/admin/videos` 页面路由（`/admin` 自动跳转到 `/admin/profile`）。
-- TanStack Query 负责 server-state 请求、缓存与失效刷新，当前示例接入 `/api/health` 与 `/api/users`。
-- 视频播放页采用 `@cloudflare/stream-react` 组件，配合 `VideoPlayerModal` 弹窗完成公网播放。
+- TanStack Router 管理 `/`、`/video`、`/auth`、`/legal/*` 与 `/admin/*`。访问 `/admin` 并通过会话和权限检查后，前端跳转到 `/admin/profile`。
+- TanStack Query 负责 server-state 请求、缓存与失效刷新，用于公开首页、视频目录和后台数据查询。
+- 视频播放页 `/video?v=<streamVideoId>` 使用 `@cloudflare/stream-react`，通过 URL 选择视频并显示分组播放列表。
 - shadcn/ui 采用本地组件模式：
   - 组件规范文件：`components.json`；
   - 通用工具：`src/react-app/lib/utils.ts`（`cn`）。
@@ -210,7 +210,7 @@ flowchart LR
 | KV | 本地 KV（Wrangler 本地持久化，默认 `.wrangler/state`） | `ILLUMI_CACHE_DEV` | `ILLUMI_CACHE` | 三者隔离 |
 | R2 | 本地 R2（Wrangler 本地持久化，默认 `.wrangler/state`） | `illumi-family-files-dev` | `illumi-family-files` | 三者隔离 |
 | Stream API（上传签发/状态同步/删除） | 通过 `fetch` 直连 Cloudflare Stream API（依赖本地变量） | Cloudflare Stream API（dev secret/vars） | Cloudflare Stream API（prod secret/vars） | 非本地模拟；会访问真实 Stream 服务 |
-| Stream Account | 取 `.dev.vars(.dev)` 中 `STREAM_ACCOUNT_ID` | `wrangler.json -> env.dev.vars.STREAM_ACCOUNT_ID` | `wrangler.json -> vars.STREAM_ACCOUNT_ID` | 当前配置下 dev/prod 为同一 account id（共享账户级资源池） |
+| Stream Account | 读取 dev 配置，可由本地变量覆盖 | `wrangler.json -> env.dev.vars.STREAM_ACCOUNT_ID` | `wrangler.json -> vars.STREAM_ACCOUNT_ID` | 当前配置下 dev/prod 为同一 account id（共享账户级资源池） |
 
 补充说明：
 - 本仓库脚本未使用 `wrangler dev --remote`；因此 `pnpm dev` 默认不直接连接远端 D1/KV/R2。
@@ -232,12 +232,12 @@ flowchart LR
   - `.codex/skills/illumi-family-project-playbook/references/workflows.md` 的 `5.3 Manual Deployment SOP`
   - 包含两类流程：常规部署（允许工作区改动）与“仅部署已提交代码”（`git worktree add ... HEAD` 隔离发布）
 - dev 标准顺序（强制）：
-  1. `pnpm run check`
+  1. `pnpm test` 与 `pnpm run check`
   2. `pnpm run db:migrate:dev`
   3. `pnpm exec wrangler d1 migrations list DB --env dev --remote`（必须 `No migrations to apply`）
   4. `pnpm run deploy` 或 `pnpm run deploy:dev`
 - prod 标准顺序（强制）：
-  1. `pnpm run check:prod`
+  1. `pnpm test` 与 `pnpm run check:prod`
   2. 确认 dev 已完成同批 migration 与 smoke
   3. `pnpm run db:migrate:prod`
   4. `pnpm exec wrangler d1 migrations list DB --remote`（必须 `No migrations to apply`）
@@ -251,6 +251,7 @@ flowchart LR
 - 运行 `wrangler deploy --dry-run --config wrangler.json --env dev`，用于 dev 目标快速绑定校验。
 - `pnpm run check:prod`
 - 运行 `tsc && vite build && wrangler deploy --dry-run --config wrangler.json --env=""`，用于 prod 目标部署前自检。
+- 两个 `check` 脚本运行 `tsc`，完整项目引用类型检查由 `pnpm build` 中的 `tsc -b` 执行。当前核验结果见 [README](../../README.md#接手从哪里开始)。
 
 ### 6.5 数据迁移与测试
 - `pnpm db:generate`：基于 Drizzle schema 生成 SQL migration
@@ -288,7 +289,7 @@ flowchart LR
 - 前端 server-state 查询、缓存与失效刷新（TanStack Query）；
 - Worker API 分层处理（Router/Controller/Service/Repository）；
 - Better Auth 鉴权主链路（邮箱密码 + 邮箱验证 + Google OAuth）；
-- Admin 白名单鉴权中间件（`requireAdminSession`）与管理域访问控制；
+- Admin 白名单鉴权中间件（`requireAdminSession`）与前端路由守卫；
 - CMS 数据层（`cms_entries` / `cms_revisions` / `cms_assets` / `cms_entry_assets`）；
 - 公网内容发布接口（`/api/content/home`）与 admin 内容管理接口（`/api/admin/content/home`）；
 - i18n Phase 1/2 能力：前端 `zh-CN/en-US` 切换、`/api/content/home?locale=` 契约、`cms_entries(entry_key, locale)` 维度、内容 fallback 与 `fallbackFrom`；
@@ -309,7 +310,7 @@ flowchart LR
   - 视频生命周期管理（list/edit/publish/unpublish/sync）；
   - 同步治理规则：新增默认 `draft`、元数据覆盖保留 `publishStatus`、远端缺失连续 2 次才自动下架、分页失败跳过缺失下架；
   - 行为日志字段（`actionType`、`streamVideoId`、`operator`、`env`）用于区分“新上传”与“导入复用”；
-  - 公网视频列表与播放（`GET /api/content/videos` + `/videos` 弹窗播放器）；
+  - 公网视频列表与播放（`GET /api/content/videos` + `/video?v=<streamVideoId>` 播放页）；
 - 业务用户身份映射与审计模型（`app_users`、`user_identities`、`user_security_events`）；
 - `dev/prod` 双环境与独立自定义域名（`illumi-family.com` / `dev.illumi-family.com` / `admin.illumi-family.com` / `admin-dev.illumi-family.com`）+ workers.dev 回退域名；
 - D1/KV/R2 数据存储绑定；
@@ -367,3 +368,4 @@ flowchart LR
 | 2026-05-02 | v1.6.0 | 后台信息架构重构：`/admin -> /admin/cms`、后台/C 端 header 分离、CMS 收敛为 3 个视频模块并新增 `home.family_story_videos`，首页家庭故事视频改为 CMS 配置驱动 |
 | 2026-05-03 | v1.7.0 | 账号与后台入口收敛：`/auth` 仅保留登录（邮箱/Google），前端下线 `/users` 独立路由，新增 `/admin/profile` 并将 `/admin` 默认跳转切换为 `/admin/profile`，后台导航扩展为“我的账号 + CMS 配置 + 视频管理” |
 | 2026-05-04 | v1.7.1 | 部署运行文档补充“手动部署 SOP”，新增“仅部署已提交代码（worktree 隔离发布）”标准流程并统一 dev/prod 命令清单入口 |
+| 2026-12-16 | v1.8.0 | 依据 `feat/mvp` 核对播放页、CMS、资产路由与构建门禁，补充接手 README 和线上核验结果入口 |

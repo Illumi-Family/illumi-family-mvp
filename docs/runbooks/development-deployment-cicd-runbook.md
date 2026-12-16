@@ -3,7 +3,7 @@
 ## 0. 文档信息
 - 文档名称：开发与部署运行规范（Runbook）
 - 适用仓库：`illumi-family-mvp`
-- 最近更新：2026-04-17
+- 最近更新：2026-12-16
 - 适用对象：
   - 人类开发者（手动开发、手动发布、排障）
   - AI 代理（阅读后可按规范执行变更与发布）
@@ -37,7 +37,7 @@
 ## 3. CI/CD 模式定义
 
 ### 3.1 当前实际模式（Manual CI/CD）
-当前仓库没有托管 CI 工作流（无 `.github/workflows`），所以现行流程是“命令门禁 + 人工触发部署”：
+仓库没有 `.github/workflows`，GitHub Actions API 返回 0 个已注册工作流。仓库记录的现行流程为命令门禁与手动 Wrangler 发布。Cloudflare 版本元数据确认来源为 Wrangler，Cloudflare 侧 Git 触发器状态需在 Worker 的 Settings → Builds 核对。当前发布版本和核验结果见 [项目 README](../../README.md)。
 
 - CI（提交前/部署前质量门禁）
 ```bash
@@ -148,22 +148,22 @@ curl -s 'http://localhost:5173/api/content/videos'
    - 远端缺失需连续 2 次手动同步命中才自动下架为 `draft + failed`；
    - 若分页中途失败，本次允许已成功页入库，但必须跳过“缺失下架”阶段。
 4. 推荐协作流程：任一环境可首传，其他环境优先使用“全量同步或导入复用”；不做环境级上传禁用。
-5. 前端改动需同步校验 `/admin/videos` 与 `/videos` 两条页面路径。
+5. 前端改动需同步校验 `/admin/videos` 与 `/video` 两条页面路径。
 6. 变更后至少执行：
    - `pnpm test`
    - `pnpm run build`
 7. 需要新增/修改 Stream 配置时，按 8.2 的 secret 流程处理，不得写入仓库。
 
-### 5.5 首页关键区块配置变更（Slogan + Featured Videos）
+### 5.5 首页共享视频配置变更
 1. 共享配置 entry key：
-   - `home.hero_slogan`
    - `home.main_video`
    - `home.character_videos`
+   - `home.family_story_videos`
 2. 共享配置在 save/publish 时会镜像写入 `zh-CN` + `en-US`，不得假设只影响当前 locale。
 3. 发布门禁必须覆盖：
-   - slogan 主句/副句非空；
    - 核心视频已选择；
    - 角色视频列表至少 1 条；
+   - 家庭故事视频列表无重复 Stream ID；
    - 所选视频均为 `ready + published`。
 4. 发布验证失败时，优先检查 `/admin/videos` 的 processing/publish 状态漂移，不要在前端绕过门禁。
 5. 变更后至少执行：
@@ -256,7 +256,7 @@ curl -s -i -X POST 'https://illumi-family.com/api/admin/videos/sync-catalog' # �
 4. 停止条件（Rollback Done）：
    - `/api/health` 的 `appEnv` 与目标环境一致；
    - `/api/content/home?locale=zh-CN` 与 `en-US` 返回 200；
-   - 关键用户路径（`/auth`、`/users`、`/admin`）无阻断错误。
+   - 关键用户路径（`/auth`、`/video`、`/admin/profile`）无阻断错误。
 
 ## 8. 参数/配置变更治理
 
@@ -306,7 +306,7 @@ pnpm exec wrangler secret put STREAM_WEBHOOK_SECRET
 - 响应含：`locale`、`fallbackFrom`
 
 ### 9.3 缓存失效矩阵（发布动作）
-- 发布共享 entry key（`home.hero_slogan` / `home.main_video` / `home.character_videos`）：失效全部受支持 locale 的 home cache（当前 `zh-CN` + `en-US`）
+- 发布共享 entry key（`home.main_video` / `home.character_videos` / `home.family_story_videos`）：失效全部受支持 locale 的 home cache（当前 `zh-CN` + `en-US`）
 - 发布非共享 `zh-CN`：失效全部受支持 locale 的 home cache
 - 发布非共享 `en-US`：仅失效 `en-US`
 
@@ -314,7 +314,7 @@ pnpm exec wrangler secret put STREAM_WEBHOOK_SECRET
 - list/save/publish 均接受 locale query。
 - 缺省 locale：回落 `zh-CN`。
 - 非法 locale：返回 400。
-- 共享 key（`home.hero_slogan` / `home.main_video` / `home.character_videos`）在 save/publish 时会镜像写入并发布 `zh-CN` + `en-US`。
+- 共享 key（`home.main_video` / `home.character_videos` / `home.family_story_videos`）在 save/publish 时会镜像写入并发布 `zh-CN` + `en-US`。
 - 共享 key 发布门禁会校验“必填完整性 + 视频 ready/published 状态”，失败返回 `details.issues` 字段级错误。
 
 ## 10. AI 代理执行协议（接手规范）
@@ -336,7 +336,7 @@ AI 代理在执行开发/部署任务时，必须按以下顺序：
 - [ ] `pnpm run check` 或 `pnpm run check:prod` 通过
 - [ ] 部署成功并记录 Version ID
 - [ ] 核心 smoke check 返回 200
-- [ ] 若涉及视频能力，已验证 `/api/content/videos`、`/api/admin/content/home`、`/api/admin/videos`、`/api/admin/videos/import`、`/api/admin/videos/sync-catalog` 未登录返回 401
+- [ ] 若涉及视频能力，已验证公开 `/api/content/videos` 返回 200，后台 CMS 和视频接口在未登录时返回 401
 - [ ] 文档同步（架构 + runbook + playbook references）
 
 发布后 checklist：
