@@ -23,16 +23,22 @@ dev 使用 `illumi-family-files-dev`，当前无公开 R2 地址或自定义域�
 
 ## dev 更新与验收
 
-在仓库根目录运行。用实际路径替换下列源文件变量，输出目录使用独立临时目录。
+在原资料目录编辑并确认「直播与分享版」HTML。运行对应场次的命令即确认将该文件发布到 dev。
 
 ```bash
-prepared="$(mktemp -d)"
-node tools/jiamu-live/prepare.mjs session-01 "$session_one_source" "$prepared"
-node tools/jiamu-live/prepare.mjs session-02 "$session_two_source" "$prepared"
-node tools/jiamu-live/upload-dev.mjs "$prepared"
+pnpm live:publish:dev session-01
+pnpm live:publish:dev session-02
 ```
 
-上传脚本仅写 dev。先上传哈希素材，全部成功后再更新两场 HTML。上传失败可从同一输出目录重跑，脚本会读取本地上传记录并重试网络错误。若远端素材已移除，使用新输出目录重新生成完整发布包。改稿保留上一版已审核包，以便重新上传旧 HTML 回滚。撤下 dev 路由可回滚到之前的稳定 Worker 版本，也可部署关闭对应路由的提交。
+默认使用上表的两份源稿。如果定稿另存为新文件，可显式指定路径。加上 `--dry-run` 只做本地预检，可用来核对待发布文件与生成结果。
+
+```bash
+pnpm live:publish:dev session-02 "/你的路径/第二场直播定稿.html" --dry-run
+```
+
+命令会拆分 HTML 和素材，比较私有 dev R2 中的当前版本。如果有更新，先同步新增素材，再更新对应场次的 HTML，读回核对后输出预览链接。相同版本直接跳过。网络错误会自动重试，失败后重跑同一条命令即可借助本地上传记录继续。命令使用本机 Wrangler 授权，课件文件留在原资料目录和 R2。日常改稿沿用同一链接，无需重新部署 Worker。
+
+如需回退，指定上一份已确认的 HTML 重新运行发布命令。若远端素材曾被单独删除，在发布命令末尾加上 `--force-assets`，重新上传该场完整素材。
 
 按 [标准 dev 发版流程](development-deployment-cicd-runbook.md#71-dev-发布标准) 部署 Worker 后，在同一 dev 域名登录管理员账号，再打开两场页面。验收覆盖手机浏览、桌面投屏、目录和键盘切页、图片大图、第一场 MP4 播放及拖动。退出登录后直开 HTML 或图片、视频链接应返回 401。确认阅读体验和发布范围后，再单独准备生产 R2 的素材及 Worker 配置。
 

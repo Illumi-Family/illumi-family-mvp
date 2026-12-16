@@ -5,8 +5,11 @@ import { promisify } from "node:util";
 import { setTimeout as delay } from "node:timers/promises";
 
 const run = promisify(execFile);
-const [preparedDir] = process.argv.slice(2);
-if (!preparedDir) throw new Error("Usage: node tools/jiamu-live/upload-dev.mjs <prepared-directory>");
+const [preparedDir, sessionArg, journalArg] = process.argv.slice(2);
+const supportedSessions = ["session-01", "session-02"];
+if (!preparedDir || (sessionArg && !supportedSessions.includes(sessionArg))) {
+	throw new Error("Usage: node tools/jiamu-live/upload-dev.mjs <prepared-directory> [session] [upload-journal]");
+}
 
 const bucket = "illumi-family-files-dev";
 const objectPrefix = `${bucket}/jiamu-camp/live`;
@@ -17,7 +20,7 @@ const contentTypes = {
 	".html": "text/html; charset=utf-8",
 };
 
-const journal = join(preparedDir, ".dev-uploaded-assets");
+const journal = journalArg ?? join(preparedDir, ".dev-uploaded-assets");
 const uploaded = new Set(
 	(await readFile(journal, "utf8").catch((error) => {
 		if (error.code === "ENOENT") return "";
@@ -48,7 +51,7 @@ const uploadAsset = async ({ key, file }) => {
 	await appendFile(journal, `${key}\n`);
 };
 
-const sessions = ["session-01", "session-02"];
+const sessions = sessionArg ? [sessionArg] : supportedSessions;
 const jobs = [];
 for (const session of sessions) {
 	const dir = join(preparedDir, session);

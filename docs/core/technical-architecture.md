@@ -126,7 +126,7 @@ flowchart LR
 ### 4.3 嘉木直播预览
 - `/jiamu-camp/live/session-01` 与 `/jiamu-camp/live/session-02` 从 dev 私有 R2 的 `jiamu-camp/live/` 前缀读取 HTML、图片、视频和演示脚本。
 - 页面与素材统一使用 `requireAdminSession`，MP4 支持字节范围请求。访问限制见 [嘉木直播 HTML 发布方案](../runbooks/jiamu-live-publishing.md)。
-- 当前仅在 dev 启用。HTML 与媒体单独上传，路由或模板代码变更才需要 Worker 发版。
+- 当前仅在 dev 启用。课件定稿后运行 `pnpm live:publish:dev <场次>`，自动准备课件、同步 R2、核验并输出稳定链接。路由或模板代码变更才需要 Worker 发版。
 
 ## 5. 配置基线（Cloudflare 侧）
 `wrangler.json` 当前关键配置：

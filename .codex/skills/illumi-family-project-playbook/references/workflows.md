@@ -96,7 +96,7 @@ pnpm run db:migrate:dev
 pnpm exec wrangler d1 migrations list DB --env dev --remote | grep -q 'No migrations to apply'
 pnpm run deploy
 ```
-Current routing baseline: `assets.run_worker_first = ["/api/*", "/jiamu-camp/live/*"]`. Other page routes, including `/` and `/video`, use static assets with SPA fallback. The private Jiamu preview and its assets share the admin session check. See `docs/runbooks/jiamu-live-publishing.md` for the dev-only publishing workflow.
+Current routing baseline: `assets.run_worker_first = ["/api/*", "/jiamu-camp/live/*"]`. Other page routes, including `/` and `/video`, use static assets with SPA fallback. The private Jiamu preview and its assets share the admin session check. After confirming a source HTML, run `pnpm live:publish:dev <session>` to prepare, upload, and verify the dev R2 release. See `docs/runbooks/jiamu-live-publishing.md` for source selection and recovery.
 
 ### Deploy prod
 ```bash
